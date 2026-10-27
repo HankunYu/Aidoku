@@ -39,7 +39,7 @@ struct SourceImageView: View {
             request: imageRequest,
             transaction: .init(animation: animation)
         ) { state in
-            if state.imageContainer?.type == .gif, let data = state.imageContainer?.data {
+            if let data = state.imageContainer?.animatedImageData {
                 GIFImage(
                     image: state.imageContainer?.image,
                     data: data,
