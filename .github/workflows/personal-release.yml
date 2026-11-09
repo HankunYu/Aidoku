@@ -1,12 +1,17 @@
 name: "Personal: Release to TestFlight"
 
-# Tests, archives and uploads the fork's main branch to TestFlight (internal testing only).
+# Tests, archives and uploads the fork's main branch to TestFlight. Internal testers get every build;
+# when the TESTFLIGHT_PUBLIC_GROUP repository variable names an external group, the build is also
+# submitted for Beta App Review and added to that group (public testing).
 #
 # Required secrets:
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8  App Store Connect API key (Admin role), .p8 file contents
 #   SIGNING_CERT_P12                      base64 .p12 holding both Apple Development and Apple Distribution identities
 #   SIGNING_CERT_PASSWORD                 password of the .p12
 #   BARK_KEY                              optional, Bark device key for notifications
+#
+# Repository variables:
+#   TESTFLIGHT_PUBLIC_GROUP               optional, external beta group to promote builds to
 
 on:
   push:
@@ -16,6 +21,11 @@ on:
       - ".github/workflows/personal-sync.yml"
       - ".github/workflows/personal-ci.yml"
   workflow_dispatch:
+    inputs:
+      whats_new:
+        description: What to Test notes for public testers (defaults to the new commit subjects)
+        required: false
+        default: ""
 
 concurrency:
   group: testflight
@@ -31,6 +41,10 @@ jobs:
   release:
     runs-on: xcode-27
     timeout-minutes: 90
+    outputs:
+      app_version: ${{ steps.archive.outputs.app_version }}
+      build_number: ${{ steps.archive.outputs.build_number }}
+      bundle_id: ${{ steps.archive.outputs.bundle_id }}
     steps:
       - uses: actions/checkout@v7
 
@@ -74,6 +88,7 @@ jobs:
           echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
       - name: Archive
+        id: archive
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -92,7 +107,13 @@ jobs:
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*[Ss]ign|\*\* ARCHIVE" || true
           grep -q "\*\* ARCHIVE SUCCEEDED \*\*" "$RUNNER_TEMP/archive.log"
           version=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$RUNNER_TEMP/Aidoku.xcarchive/Info.plist")
+          bundle_id=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleIdentifier" "$RUNNER_TEMP/Aidoku.xcarchive/Info.plist")
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          {
+            echo "app_version=$version"
+            echo "build_number=$build_number"
+            echo "bundle_id=$bundle_id"
+          } >> "$GITHUB_OUTPUT"
           echo "COMMIT_SUMMARY=$(git log -1 --format='%h %s')" >> "$GITHUB_ENV"
 
       - name: Upload to TestFlight
@@ -139,4 +160,81 @@ jobs:
           key: ${{ secrets.BARK_KEY }}
           title: "Aidoku TestFlight 发布失败"
           body: "点击查看 GitHub Actions 日志"
+          url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  promote:
+    needs: release
+    if: vars.TESTFLIGHT_PUBLIC_GROUP != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Write What to Test notes
+        env:
+          WHATS_NEW: ${{ inputs.whats_new }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          notes="$RUNNER_TEMP/whats_new.txt"
+          if [ -n "$WHATS_NEW" ]; then
+            printf '%s\n' "$WHATS_NEW" > "$notes"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+            && { git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch -q origin "$BEFORE"; }; then
+            # --cherry-pick drops personal commits that were only rebased by the upstream sync
+            git log --cherry-pick --right-only --no-merges --format='• %s' "$BEFORE...HEAD" | head -n 40 > "$notes"
+          fi
+          [ -s "$notes" ] || git log -1 --format='• %s' > "$notes"
+          cat "$notes"
+          echo "WHATS_NEW_FILE=$notes" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: Install dependencies
+        run: pip install --quiet "pyjwt[crypto]"
+
+      - name: Submit for public testing
+        id: promote
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 .github/personal/testflight_promote.py \
+            --bundle-id "${{ needs.release.outputs.bundle_id }}" \
+            --version "${{ needs.release.outputs.app_version }}" \
+            --build "${{ needs.release.outputs.build_number }}" \
+            --group "${{ vars.TESTFLIGHT_PUBLIC_GROUP }}" \
+            --whats-new-file "$WHATS_NEW_FILE"
+
+      - name: Describe review state
+        if: success()
+        env:
+          REVIEW_STATE: ${{ steps.promote.outputs.review_state }}
+        run: |
+          case "$REVIEW_STATE" in
+            APPROVED) message="已通过 Beta 审核，公测用户现在可以安装" ;;
+            *) message="已提交 Beta 审核（$REVIEW_STATE），通过后公测用户即可安装" ;;
+          esac
+          echo "REVIEW_MESSAGE=$message" >> "$GITHUB_ENV"
+
+      - name: Notify success
+        if: success()
+        uses: ./.github/actions/bark
+        with:
+          key: ${{ secrets.BARK_KEY }}
+          title: "Aidoku ${{ needs.release.outputs.app_version }} (${{ needs.release.outputs.build_number }}) 已推送公测"
+          body: ${{ env.REVIEW_MESSAGE }}
+          url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: Notify failure
+        if: failure()
+        uses: ./.github/actions/bark
+        with:
+          key: ${{ secrets.BARK_KEY }}
+          title: "Aidoku 公测推送失败"
+          body: "build 已在内测可用，晋升公测失败，可在 Actions 里重跑 promote job"
           url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
