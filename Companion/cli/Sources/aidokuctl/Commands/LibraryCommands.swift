@@ -12,6 +12,13 @@ struct StatusCommand: AsyncParsableCommand {
         let library: Int?
         let sources: Int?
         let queued: Int
+        let pausedSites: [PausedSite]?
+    }
+
+    private struct PausedSite: Encodable {
+        let site: String
+        let until: String
+        let reason: String?
     }
 
     func run() async throws {
@@ -24,7 +31,14 @@ struct StatusCommand: AsyncParsableCommand {
                 lastChangeSynced: snapshot.map { Date(timeIntervalSince1970: $0.createdAt).ISO8601Format() },
                 library: snapshot?.manga.filter(\.inLibrary).count,
                 sources: snapshot?.sources.count,
-                queued: pending.count
+                queued: pending.count,
+                pausedSites: SiteGate.standard.pausedSites().map { state in
+                    .init(
+                        site: state.site,
+                        until: Date(timeIntervalSince1970: state.pausedUntil ?? 0).ISO8601Format(),
+                        reason: state.reason
+                    )
+                }.nonEmpty
             ),
             pretty: output.pretty
         )

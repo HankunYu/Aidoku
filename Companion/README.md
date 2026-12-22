@@ -29,6 +29,12 @@ aidokuctl pair                                  # QR code for the phone
 aidokuctl --help
 ```
 
+Sites block addresses that ask too much, so requests are spaced out per site (4 to 6 seconds, at most 20 in 10 minutes), across commands. A site that times out, closes the connection or answers 403 or 429 is paused for 5 minutes, then 30, then 2 hours; `status` shows it and `resume` ends it. Answers are reused for an hour unless `--refresh` is given. To change the pace of a source, name it in `~/.config/aidokuctl/limits.json`:
+
+```json
+{ "zh.copymanga": { "interval": 1, "maxRequests": 60 } }
+```
+
 Not supported: sources that need a login or a Cloudflare check, and sources in the old 0.6 format.
 
 ## Tests

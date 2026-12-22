@@ -13,6 +13,7 @@ struct Aidokuctl: AsyncParsableCommand {
         subcommands: [
             StatusCommand.self, LibraryCommand.self, CategoriesCommand.self, HistoryCommand.self,
             SourcesCommand.self, SearchCommand.self, ListsCommand.self, FiltersCommand.self, BrowseCommand.self, InfoCommand.self,
+            ResumeCommand.self,
             AddCommand.self, RemoveCommand.self, QueueCommand.self, CancelCommand.self,
             ConfigureCommand.self, PairCommand.self
         ]
@@ -22,6 +23,11 @@ struct Aidokuctl: AsyncParsableCommand {
 struct OutputOptions: ParsableArguments {
     @Flag(help: "Indent the JSON output.")
     var pretty = false
+}
+
+struct NetworkOptions: ParsableArguments {
+    @Flag(help: "Ask the site again instead of using answers from the last hour.")
+    var refresh = false
 }
 
 struct ContentOptions: ParsableArguments {
