@@ -11,6 +11,7 @@ struct AppSettings {
     static let appearance = AppearanceSettings()
     static let backups = BackupsSettings()
     static let browse = BrowseSettings()
+    static let companion = CompanionSettings()
     static let dictionary = DictionarySettings()
     static let downloads = DownloadsSettings()
     static let flags = FlagSettings()
@@ -23,6 +24,7 @@ struct AppSettings {
         appearance.keys
             + backups.keys
             + browse.keys
+            + companion.keys
             + dictionary.keys
             + downloads.keys
             + flags.keys

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 9, 2026
+Last updated: December 22, 2026
 
 This policy covers the Aidoku build distributed through TestFlight by Hankun Yu (bundle id `app.aidoku-hankun.Aidoku`), a personal build of the open source [Aidoku](https://github.com/Aidoku/Aidoku) reader.
 
@@ -15,6 +15,10 @@ Your library, reading history, downloaded chapters, installed sources and settin
 ## iCloud sync
 
 If you turn on iCloud sync, your library and reading progress are stored in your own private iCloud database through Apple's CloudKit. Only your Apple Account can access this data; the developer cannot see it.
+
+## AI Companion
+
+Off by default. If you turn it on and enter the address of a relay server, the app sends your library, reading history, categories and list of sources to that server, and applies the library changes queued there. The app has no built-in server: the data only goes to the one you enter.
 
 ## Third-party services
 
@@ -39,7 +43,7 @@ Questions about this policy: [dev@hankunyu.com](mailto:dev@hankunyu.com)
 
 # 隐私政策
 
-最后更新：2026 年 11 月 9 日
+最后更新：2026 年 12 月 22 日
 
 本政策适用于 Hankun Yu 通过 TestFlight 分发的 Aidoku 版本（bundle id `app.aidoku-hankun.Aidoku`），它是开源阅读器 [Aidoku](https://github.com/Aidoku/Aidoku) 的个人构建版本。
 
@@ -48,6 +52,8 @@ Questions about this policy: [dev@hankunyu.com](mailto:dev@hankunyu.com)
 **设备上的数据**：书库、阅读记录、已下载章节、已安装的源和设置都只保存在你的设备上。
 
 **iCloud 同步**：开启后，书库和阅读进度通过 Apple CloudKit 保存在你自己的 iCloud 私有数据库中，只有你的 Apple 账户可以访问，开发者无法查看。
+
+**AI 助手**：默认关闭。开启并填写中转服务器地址后，App 会把书库、阅读记录、分类和源列表发送到该服务器，并执行在那里排队的书库改动。App 没有内置服务器，数据只会发送到你填写的地址。
 
 **第三方服务**：只有在你主动使用时，App 才会直接连接你添加的漫画源网站或自建 Komga / Kavita 服务器，以及你登录的追踪服务（AniList、MyAnimeList、Bangumi、Shikimori、MangaBaka）。请求直接从你的设备发出，适用各服务自己的隐私政策，登录凭证只保存在设备上。
 
