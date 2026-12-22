@@ -24,14 +24,21 @@ actor SourceStore {
 
     private let directory: URL
     private let listURLs: [URL]
+    private let refresh: Bool
+    private let cache: ResponseCache
     private var entries: [String: ListEntry]?
 
-    init(
-        lists: [String],
-        directory: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("aidokuctl", isDirectory: true)
-    ) {
+    static let defaultDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("aidokuctl", isDirectory: true)
+
+    init(lists: [String], refresh: Bool = false, directory: URL = defaultDirectory) {
         self.directory = directory
+        self.refresh = refresh
+        cache = .init(
+            directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("aidokuctl/responses", isDirectory: true)
+        )
+        cache.removeExpired()
         listURLs = lists.compactMap { URL(string: $0) }
     }
 
@@ -46,15 +53,15 @@ actor SourceStore {
     /// Loads a source, first installing or updating it if needed.
     func load(_ key: String) async throws -> LoadedSource {
         try await install(key)
-        let blocked = BlockedHosts()
+        let network = SourceNetwork(gate: .standard, limits: try .load(for: key), cache: cache, refresh: refresh)
         let source = try await Source(
             url: location(of: key),
             interpreterConfig: .init(
                 printHandler: { _ in },
-                requestHandler: { try await blocked.data(for: $0) }
+                requestHandler: { try await network.data(for: $0) }
             )
         )
-        return .init(source: source, blocked: blocked)
+        return .init(source: source, network: network)
     }
 
     /// Reloads the source lists instead of relying on the ones from the last day.
@@ -165,38 +172,23 @@ extension SourceStore {
     }
 }
 
-/// Makes the requests of a source, remembering which hosts answered with a Cloudflare challenge.
-actor BlockedHosts {
-    private(set) var hosts: Set<String> = []
-
-    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-        var request = request
-        request.timeoutInterval = min(request.timeoutInterval, 30)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if
-            let response = response as? HTTPURLResponse,
-            [403, 503].contains(response.statusCode),
-            response.value(forHTTPHeaderField: "Server")?.lowercased().hasPrefix("cloudflare") ?? false,
-            let host = request.url?.host
-        {
-            hosts.insert(host)
-        }
-        return (data, response)
-    }
-}
-
 struct LoadedSource: Sendable {
     let source: Source
-    let blocked: BlockedHosts
+    let network: SourceNetwork
 
     /// Runs something on the source, turning its errors into something readable.
     func run<T: Sendable>(_ body: @Sendable (Source) async throws -> T) async throws -> T {
         do {
-            return try await body(source)
+            let result = try await body(source)
+            // some sources go on without what they couldn't load, so an empty result may not be the whole truth
+            for problem in await network.takeProblems() {
+                FileHandle.standardError.write(Data("warning: \(source.key): \(problem)\n".utf8))
+            }
+            return result
         } catch {
-            let hosts = await blocked.hosts
-            if !hosts.isEmpty {
-                throw CommandError("\(source.key) is blocked by Cloudflare (\(hosts.sorted().joined(separator: ", ")))")
+            let problems = await network.takeProblems()
+            if !problems.isEmpty {
+                throw CommandError("\(source.key): \(problems.joined(separator: "; "))")
             }
             if case SourceError.message(let message) = error {
                 throw CommandError("\(source.key): \(message)")

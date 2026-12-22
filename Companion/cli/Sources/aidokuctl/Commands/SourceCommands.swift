@@ -51,13 +51,17 @@ struct SearchCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "search",
         abstract: "Search the sources for one or more titles.",
-        discussion: "Pass several titles to check them all at once; quote titles with spaces."
+        discussion: """
+            Quote titles with spaces. Requests to a site are spaced out, so many titles take a while;
+            once a site stops answering, the rest is skipped and reported in "errors".
+            """
     )
 
     @Argument(help: "What to search for.") var queries: [String]
     @Option(help: "Only search this source. Can be repeated.") var source: [String] = []
     @Option(help: "Results per source and title.") var limit = 6
     @OptionGroup var content: ContentOptions
+    @OptionGroup var network: NetworkOptions
     @OptionGroup var output: OutputOptions
 
     private struct Result: Encodable {
@@ -70,7 +74,7 @@ struct SearchCommand: AsyncParsableCommand {
         let catalog = try await Catalog.load(from: .init(config: .load()))
         let sources = try catalog.sources(source, includeAdult: content.nsfw)
         guard !sources.isEmpty else { throw CommandError("there are no sources to search") }
-        let store = SourceStore(lists: catalog.snapshot.sourceLists)
+        let store = SourceStore(lists: catalog.snapshot.sourceLists, refresh: network.refresh)
 
         // sources run side by side, but each one gets its queries one at a time
         typealias Outcome = [Swift.Result<[Manga], CommandError>]
@@ -116,11 +120,29 @@ struct SearchCommand: AsyncParsableCommand {
     }
 }
 
+struct ResumeCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "resume",
+        abstract: "Use a paused site again before its time is up.",
+        discussion: "Only makes sense if the cause is gone, like after switching to another network. Paused sites are shown by status."
+    )
+
+    @Argument(help: "The site, as shown by status.") var site: String
+
+    func run() throws {
+        guard SiteGate.standard.pausedSites().contains(where: { $0.site == site }) else {
+            throw CommandError("\(site) is not paused")
+        }
+        try SiteGate.standard.resume(site)
+        print("Resumed \(site)")
+    }
+}
+
 /// Loads the one source a command works on.
-private func loadSource(_ key: String, content: ContentOptions) async throws -> (LoadedSource, Catalog) {
+private func loadSource(_ key: String, content: ContentOptions, network: NetworkOptions) async throws -> (LoadedSource, Catalog) {
     let catalog = try await Catalog.load(from: .init(config: .load()))
     _ = try catalog.sources([key], includeAdult: content.nsfw)
-    return (try await SourceStore(lists: catalog.snapshot.sourceLists).load(key), catalog)
+    return (try await SourceStore(lists: catalog.snapshot.sourceLists, refresh: network.refresh).load(key), catalog)
 }
 
 struct ListsCommand: AsyncParsableCommand {
@@ -128,10 +150,11 @@ struct ListsCommand: AsyncParsableCommand {
 
     @Argument(help: "The source's key.") var source: String
     @OptionGroup var content: ContentOptions
+    @OptionGroup var network: NetworkOptions
     @OptionGroup var output: OutputOptions
 
     func run() async throws {
-        let (loaded, _) = try await loadSource(source, content: content)
+        let (loaded, _) = try await loadSource(source, content: content, network: network)
         try printJSON(try await loaded.run { try await BrowseList.all(of: $0) }, pretty: output.pretty)
     }
 }
@@ -141,6 +164,7 @@ struct FiltersCommand: AsyncParsableCommand {
 
     @Argument(help: "The source's key.") var source: String
     @OptionGroup var content: ContentOptions
+    @OptionGroup var network: NetworkOptions
     @OptionGroup var output: OutputOptions
 
     private struct Item: Encodable {
@@ -163,7 +187,7 @@ struct FiltersCommand: AsyncParsableCommand {
     }
 
     func run() async throws {
-        let (loaded, _) = try await loadSource(source, content: content)
+        let (loaded, _) = try await loadSource(source, content: content, network: network)
         try printJSON(try await loaded.run { try await $0.getSearchFilters() }.compactMap(Item.init), pretty: output.pretty)
     }
 }
@@ -181,6 +205,7 @@ struct BrowseCommand: AsyncParsableCommand {
     @Option(help: "Page to load.") var page = 1
     @Option(help: "Show at most this many.") var limit = 30
     @OptionGroup var content: ContentOptions
+    @OptionGroup var network: NetworkOptions
     @OptionGroup var output: OutputOptions
 
     private struct Result: Encodable {
@@ -191,7 +216,7 @@ struct BrowseCommand: AsyncParsableCommand {
     }
 
     func run() async throws {
-        let (loaded, catalog) = try await loadSource(source, content: content)
+        let (loaded, catalog) = try await loadSource(source, content: content, network: network)
         let selected: BrowseList? = if let list {
             try BrowseList.find(list, in: try await loaded.run { try await BrowseList.all(of: $0) })
         } else {
@@ -231,6 +256,7 @@ struct InfoCommand: AsyncParsableCommand {
 
     @Argument(help: "Manga as <source>/<key>.") var ids: [MangaID]
     @OptionGroup var content: ContentOptions
+    @OptionGroup var network: NetworkOptions
     @OptionGroup var output: OutputOptions
 
     private struct Result: Encodable {
@@ -243,7 +269,7 @@ struct InfoCommand: AsyncParsableCommand {
 
     func run() async throws {
         let catalog = try await Catalog.load(from: .init(config: .load()))
-        let store = SourceStore(lists: catalog.snapshot.sourceLists)
+        let store = SourceStore(lists: catalog.snapshot.sourceLists, refresh: network.refresh)
         var loadedSources: [String: LoadedSource] = [:]
         var results: [Result] = []
         for id in ids {
