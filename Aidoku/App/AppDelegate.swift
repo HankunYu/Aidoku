@@ -517,6 +517,8 @@ extension AppDelegate {
                         }
                     }
                 }
+            } else if url.host == "companion" { // companion?url=&token=
+                handleCompanionPairing(url: url)
             } else if let host = url.host, let source = SourceManager.shared.store.source(for: host) {
                 // todo: we should support opening items in library even if the source isn't installed
                 Task { @MainActor in

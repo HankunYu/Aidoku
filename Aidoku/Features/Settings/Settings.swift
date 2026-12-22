@@ -120,6 +120,15 @@ enum Settings {
                 ))
             ),
             .init(
+                key: "Companion",
+                title: String(localized: "AI Companion", table: "Companion"),
+                value: .page(.init(
+                    items: [],
+                    inlineTitle: true,
+                    icon: .system(name: "sparkles", color: "purple", inset: 4)
+                ))
+            ),
+            .init(
                 title: NSLocalizedString("ADVANCED"),
                 value: .page(.init(
                     items: advancedSettings,

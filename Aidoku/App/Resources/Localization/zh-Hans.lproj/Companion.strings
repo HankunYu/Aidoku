@@ -1,0 +1,11 @@
+"AI Companion" = "AI 助手";
+"Enable Sync" = "启用同步";
+"Uploads your library, reading history and source list to your own relay server when the app is opened, and applies the changes queued there. Enable this on one device only." = "打开 App 时，把书架、阅读记录和源列表上传到你自己的中转服务器，并执行服务器上排队的改动。请只在一台设备上启用。";
+"Token" = "令牌";
+"Server" = "服务器";
+"Run “aidokuctl pair” and scan the code with the camera to fill this in." = "在电脑上运行“aidokuctl pair”，用相机扫码即可自动填写。";
+"Sync Now" = "立即同步";
+"Synced. Changes applied: %lld, failed: %lld" = "同步完成。已执行 %lld 项改动，失败 %lld 项";
+"Pair with this server?" = "与此服务器配对？";
+"%@ will receive your library and reading history, and can change your library." = "%@ 将收到你的书架和阅读记录，并可以修改书架。";
+"Pair" = "配对";

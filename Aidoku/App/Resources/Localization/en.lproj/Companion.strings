@@ -1,0 +1,11 @@
+"AI Companion" = "AI Companion";
+"Enable Sync" = "Enable Sync";
+"Uploads your library, reading history and source list to your own relay server when the app is opened, and applies the changes queued there. Enable this on one device only." = "Uploads your library, reading history and source list to your own relay server when the app is opened, and applies the changes queued there. Enable this on one device only.";
+"Token" = "Token";
+"Server" = "Server";
+"Run “aidokuctl pair” and scan the code with the camera to fill this in." = "Run “aidokuctl pair” and scan the code with the camera to fill this in.";
+"Sync Now" = "Sync Now";
+"Synced. Changes applied: %lld, failed: %lld" = "Synced. Changes applied: %lld, failed: %lld";
+"Pair with this server?" = "Pair with this server?";
+"%@ will receive your library and reading history, and can change your library." = "%@ will receive your library and reading history, and can change your library.";
+"Pair" = "Pair";

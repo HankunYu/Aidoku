@@ -1,0 +1,11 @@
+"AI Companion" = "AI 助手";
+"Enable Sync" = "啟用同步";
+"Uploads your library, reading history and source list to your own relay server when the app is opened, and applies the changes queued there. Enable this on one device only." = "開啟 App 時，將書庫、閱讀記錄和來源列表上傳到你自己的中繼伺服器，並執行伺服器上排隊的變更。請只在一台裝置上啟用。";
+"Token" = "權杖";
+"Server" = "伺服器";
+"Run “aidokuctl pair” and scan the code with the camera to fill this in." = "在電腦上執行「aidokuctl pair」，用相機掃描即可自動填寫。";
+"Sync Now" = "立即同步";
+"Synced. Changes applied: %lld, failed: %lld" = "同步完成。已執行 %lld 項變更，失敗 %lld 項";
+"Pair with this server?" = "與此伺服器配對？";
+"%@ will receive your library and reading history, and can change your library." = "%@ 將收到你的書庫和閱讀記錄，並可以修改書庫。";
+"Pair" = "配對";
