@@ -1,0 +1,48 @@
+name: "Personal: Retry release"
+
+# Re-runs the TestFlight release when GitHub had no macOS runner for it (actions/runner-images#15616).
+# Only starts from the first attempt: the script follows its own re-runs until one gets a runner.
+
+on:
+  workflow_run:
+    workflows: ["Personal: Release to TestFlight"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Re-run until a runner is available
+        id: retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: .github/personal/release_retry.sh
+
+      - name: Notify no runner
+        if: steps.retry.outputs.exhausted == 'true'
+        uses: ./.github/actions/bark
+        with:
+          key: ${{ secrets.BARK_KEY }}
+          title: "Aidoku TestFlight 发布失败"
+          body: "GitHub 一直没有可用的 macOS 机器，自动重跑 3 次仍未成功，请稍后手动重跑"
+          url: ${{ github.event.workflow_run.html_url }}
+
+      - name: Notify failure
+        if: failure()
+        uses: ./.github/actions/bark
+        with:
+          key: ${{ secrets.BARK_KEY }}
+          title: "Aidoku 自动重跑出错"
+          body: "TestFlight 发布可能没有重跑，点击查看日志"
+          url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

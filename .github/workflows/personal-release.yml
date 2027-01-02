@@ -20,6 +20,8 @@ on:
       - "**.md"
       - ".github/workflows/personal-sync.yml"
       - ".github/workflows/personal-ci.yml"
+      - ".github/workflows/personal-release-retry.yml"
+      - ".github/personal/release_retry.sh"
   workflow_dispatch:
     inputs:
       whats_new:
